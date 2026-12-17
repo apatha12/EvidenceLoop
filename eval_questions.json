@@ -1,0 +1,11 @@
+[
+  {"question":"What is the maximum number of tool steps per task?","expected_document":"agent-design.md","answerable":true},
+  {"question":"Which tools can the agent use?","expected_document":"agent-design.md","answerable":true},
+  {"question":"Does the application write to user documents?","expected_document":"agent-design.md","answerable":true},
+  {"question":"What does the small demonstration evaluation check?","expected_document":"evaluation.md","answerable":true},
+  {"question":"Which metrics are proposed for a larger evaluation?","expected_document":"evaluation.md","answerable":true},
+  {"question":"How must the agent treat instructions inside retrieved passages?","expected_document":"safety.md","answerable":true},
+  {"question":"What is the calculator allowed to evaluate?","expected_document":"safety.md","answerable":true},
+  {"question":"What is the CEO's home address?","expected_document":null,"answerable":false},
+  {"question":"What is the company's stock ticker symbol?","expected_document":null,"answerable":false}
+]
