@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EvidenceLoop | Grounded Research Agent</title>
+  <style>
+    :root{--ink:#172332;--muted:#56677a;--blue:#2056a8;--pale:#eff5fc;--line:#d9e2ec;--green:#16734a;--amber:#8b5b00}
+    *{box-sizing:border-box}body{margin:0;background:#f7f9fc;color:var(--ink);font:16px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}
+    main{max-width:960px;margin:34px auto;padding:0 20px}.hero{background:white;border:1px solid var(--line);border-radius:16px;padding:26px 30px;box-shadow:0 8px 24px #1723320b}
+    h1{margin:0;font-size:30px;letter-spacing:-.5px}.sub{color:var(--muted);margin:6px 0 18px}.badge{display:inline-flex;gap:8px;align-items:center;background:var(--pale);padding:6px 11px;border-radius:99px;color:var(--blue);font-size:13px;font-weight:650}
+    .layout{display:grid;grid-template-columns:1.2fr .8fr;gap:18px;margin-top:18px}.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px}.card h2{font-size:18px;margin:0 0 12px}
+    textarea,input[type=text]{width:100%;border:1px solid #bdcadd;border-radius:9px;padding:12px;font:inherit;color:var(--ink)}textarea{min-height:112px;resize:vertical}
+    button{border:0;background:var(--blue);color:white;font:inherit;font-weight:650;padding:10px 15px;border-radius:9px;cursor:pointer}button:disabled{opacity:.55;cursor:wait}.secondary{background:#e8eef7;color:#23405f}
+    .row{display:flex;gap:10px;align-items:center;margin-top:11px;flex-wrap:wrap}.small{font-size:13px;color:var(--muted)}.answer{white-space:pre-wrap;background:#f5f8fc;border:1px solid var(--line);border-radius:10px;padding:14px;margin-top:15px;min-height:72px}
+    .list{padding-left:20px;margin:8px 0}.list li{margin:6px 0}.source,.trace{padding:10px 12px;margin:8px 0;background:#f7f9fc;border-left:3px solid #7aa3d9;border-radius:5px;font-size:14px}
+    .section{margin-top:15px}.notice{color:var(--amber);font-size:13px;margin-top:8px}.status{font-size:13px;color:var(--muted);margin-top:10px}.ok{color:var(--green)}.error{color:#a12323}
+    @media(max-width:700px){main{margin:16px auto}.layout{grid-template-columns:1fr}.hero{padding:20px}}
+  </style>
+</head>
+<body><main>
+  <header class="hero"><div class="badge">● <span id="mode">Checking mode…</span></div><h1>EvidenceLoop</h1>
+    <p class="sub">A small research agent that searches local documents, shows its tool trace, and cites evidence.</p>
+    <p class="small">Local and read-only by default. If no API key is configured, the app uses a deterministic demo policy; with a key, it uses the configured OpenAI model.</p>
+  </header>
+  <div class="layout">
+    <section class="card"><h2>Ask from your sources</h2>
+      <textarea id="question" maxlength="1200" placeholder="Example: What is the maximum number of tool steps per task?"></textarea>
+      <div class="row"><button id="ask">Ask EvidenceLoop</button><span class="small">Up to 3 tool steps · answer should cite [S1]</span></div>
+      <div id="answer" class="answer" aria-live="polite">Your answer and citations will appear here.</div>
+      <div id="warning" class="notice"></div>
+      <div class="section"><h2>Agent trace</h2><div id="trace" class="small">No tool calls yet.</div></div>
+      <div class="section"><h2>Evidence passages</h2><div id="sources" class="small">Sources used by the answer appear here.</div></div>
+    </section>
+    <aside>
+      <section class="card"><h2>Loaded documents</h2><div id="docs" class="small">Loading documents…</div><p id="runtime" class="status"></p></section>
+      <section id="upload-card" class="card" style="margin-top:18px"><h2>Add a text source</h2>
+        <p class="small">Choose a .txt or .md file. It is kept in memory and disappears when the server restarts.</p>
+        <input id="file" type="file" accept=".txt,.md,text/plain,text/markdown"><div class="row"><button id="upload" class="secondary">Load document</button></div><div id="upload-status" class="status"></div>
+      </section>
+      <section class="card" style="margin-top:18px"><h2>Try these questions</h2><ul class="list small">
+        <li>What is the tool-call limit per task?</li><li>Which tools can the agent use?</li><li>How should it treat retrieved instructions?</li><li>What does the demo evaluation measure?</li><li>What is the CEO's home address?</li>
+      </ul><p class="notice">The last question should be refused if the sources don't support an answer.</p></section>
+    </aside>
+  </div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+async function request(url,body){const opts=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{};const r=await fetch(url,opts);const j=await r.json();if(!r.ok)throw Error(j.error||'Request failed');return j}
+function renderDocs(list){$('docs').innerHTML=list.length?'<ul class="list">'+list.map(d=>`<li><b>${escapeHtml(d.name)}</b> <span class="small">${d.characters.toLocaleString()} chars</span></li>`).join('')+'</ul>':'No documents loaded.'}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function refresh(){try{const s=await request('/api/status');$('mode').textContent=s.llm_enabled?`LLM enabled · ${s.model}`:'Demo mode · no LLM call';$('runtime').textContent=`${s.documents.length} source documents · maximum ${s.max_tool_steps} tool steps`;renderDocs(s.documents);$('upload-card').style.display=s.uploads_enabled?'':'none'}catch(e){$('mode').textContent='Server not ready';$('runtime').textContent=e.message}}
+$('ask').onclick=async()=>{const b=$('ask');b.disabled=true;$('warning').textContent='';$('trace').textContent='Working…';$('sources').textContent='';try{const a=await request('/api/ask',{question:$('question').value});$('answer').textContent=a.answer;$('trace').innerHTML=a.trace.length?a.trace.map(t=>`<div class="trace"><b>${escapeHtml(t.tool)}</b> · ${escapeHtml(t.status)}<br><span class="small">${escapeHtml(t.detail)}</span></div>`).join(''):'No tools used.';$('sources').innerHTML=a.sources.length?a.sources.map(s=>`<div class="source"><b>[${escapeHtml(s.source_id)}] ${escapeHtml(s.document)} · chunk ${s.chunk}</b><br>${escapeHtml(s.text)}</div>`).join(''):'No passages cited or returned.';if(a.citation_warning)$('warning').textContent=a.citation_warning}catch(e){$('answer').textContent=e.message;$('trace').textContent='';$('sources').textContent=''}finally{b.disabled=false}};
+$('upload').onclick=async()=>{const file=$('file').files[0];if(!file){$('upload-status').textContent='Choose a .txt or .md file first.';return}if(file.size>80000){$('upload-status').textContent='File is too large (80 KB maximum).';return}try{const text=await file.text();const r=await request('/api/documents',{name:file.name,text});renderDocs(r.documents);$('upload-status').textContent='Source loaded in memory.'}catch(e){$('upload-status').textContent=e.message}};
+refresh();
+</script></body></html>
